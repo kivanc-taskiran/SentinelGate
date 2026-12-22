@@ -1,0 +1,35 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: sentinelgate
+  threads:
+    virtual:
+      enabled: true
+
+sentinelgate:
+  jwt:
+    secret: ${SENTINELGATE_JWT_SECRET:sentinelgate-dev-hmac-sha256-secret-key-change-in-production-2026!}
+    issuer: sentinelgate-control-plane
+    default-ttl-seconds: 3600
+  sse:
+    metrics-interval-ms: 1000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  api-docs:
+    path: /api/openapi.json
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+
+logging:
+  level:
+    io.sentinelgate: INFO

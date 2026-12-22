@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentinelGate — Resilient API Gateway &amp; Control Plane</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-elevated: #0d1424;
+      --bg-panel: #111a2e;
+      --bg-input: #0a101d;
+      --border: #1e2c48;
+      --border-strong: #2b3f66;
+      --text: #e6eefc;
+      --text-muted: #8ea1c2;
+      --text-dim: #607396;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.22);
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.15);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.15);
+      --purple: #a855f7;
+      --purple-bg: rgba(168, 85, 247, 0.15);
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--sans);
+      background: radial-gradient(circle at 18% 0%, #101c38 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+      font-size: 14px;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(12px);
+      background: rgba(7, 11, 20, 0.85);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #04101f;
+      box-shadow: 0 0 22px var(--accent-glow);
+      font-family: var(--mono);
+      font-size: 15px;
+    }
+
+    .brand h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand .subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+    }
+
+    .dot.live {
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+      animation: pulse 1.8s infinite;
+    }
+
+    .dot.offline { background: var(--red); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 1120px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .kpi-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 700;
+      font-family: var(--mono);
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-family: var(--mono);
+    }
+
+    .c-green { color: var(--green); }
+    .c-amber { color: var(--amber); }
+    .c-red { color: var(--red); }
+    .c-accent { color: var(--accent); }
+    .c-purple { color: var(--purple); }
+
+    .layout-2col {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .layout-2col { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(13, 20, 36, 0.7);
+    }
+
+    .panel-header h2 {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-body {
+      padding: 16px;
+    }
+
+    .chart-wrap {
+      height: 156px;
+      width: 100%;
+      position: relative;
+    }
+
+    canvas#rpsChart {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .routes-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 780px) {
+      .routes-grid { grid-template-columns: 1fr; }
+    }
+
+    .route-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .route-card:hover { border-color: var(--border-strong); }
+    .route-card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent), 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .route-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .route-name {
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .route-id {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-closed { background: var(--green-bg); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.35); }
+    .badge-open { background: var(--red-bg); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.4); }
+    .badge-half { background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.4); }
+    .badge-auth { background: var(--purple-bg); color: var(--purple); border: 1px solid rgba(168, 85, 247, 0.35); }
+    .badge-algo { background: rgba(56, 189, 248, 0.12); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.28); }
+
+    .route-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .route-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .route-stats span {
+      display: block;
+      color: var(--text-dim);
+      font-size: 10px;
+    }
+
+    .route-stats strong {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .route-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: #17233c;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    button:hover { background: #1e2e4f; border-color: var(--accent); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    button.primary:hover { filter: brightness(1.1); }
+
+    button.danger {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+    button.danger:hover { background: rgba(239, 68, 68, 0.3); }
+
+    button.success {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+    button.success:hover { background: rgba(34, 197, 94, 0.28); }
+
+    button.sm { padding: 5px 9px; font-size: 11px; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field.full { grid-column: 1 / -1; }
+
+    .field label {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .output-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #b7cae8;
+      max-height: 185px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .event-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 360px;
+      overflow-y: auto;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+
+    .event-row {
+      display: grid;
+      grid-template-columns: 68px 54px 125px 1fr 62px;
+      gap: 8px;
+      align-items: center;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+    }
+
+    @media (max-width: 720px) {
+      .event-row { grid-template-columns: 56px 48px 1fr; }
+      .event-row .ev-svc, .event-row .ev-lat { display: none; }
+    }
+
+    .ev-time { color: var(--text-dim); }
+    .ev-code { font-weight: 700; text-align: center; padding: 2px 6px; border-radius: 5px; }
+    .ev-200 { background: var(--green-bg); color: var(--green); }
+    .ev-401 { background: var(--purple-bg); color: var(--purple); }
+    .ev-429 { background: var(--amber-bg); color: var(--amber); }
+    .ev-502, .ev-503 { background: var(--red-bg); color: var(--red); }
+    .ev-svc { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ev-msg { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ev-lat { color: var(--text-muted); text-align: right; }
+
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pill {
+      padding: 4px 8px;
+      font-size: 11px;
+      border-radius: 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .filter-pill.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #13223e;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-family: var(--mono);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+      z-index: 99;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">SG</div>
+      <div>
+        <h1>SentinelGate Control Plane</h1>
+        <div class="subtitle">Java 21 Virtual Threads · Rate Limiting · Circuit Breaker FSM · Live SSE Telemetry</div>
+      </div>
+    </div>
+    <div class="header-meta">
+      <span class="pill"><span id="sseDot" class="dot"></span><span id="sseLabel">SSE Connecting…</span></span>
+      <span class="pill" id="runtimePill">JDK 21+ · Virtual Threads</span>
+      <a class="pill" href="/swagger-ui.html" target="_blank" rel="noopener">OpenAPI / Swagger ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Global Telemetry KPIs -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Throughput (10s)</span>
+        <span class="kpi-value c-accent" id="kpiRps">0.0</span>
+        <span class="kpi-sub">req/sec rolling</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Allowed (200)</span>
+        <span class="kpi-value c-green" id="kpiAllowed">0</span>
+        <span class="kpi-sub" id="kpiTotalSub">0 total requests</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Rate Limited (429)</span>
+        <span class="kpi-value c-amber" id="kpiRateLimited">0</span>
+        <span class="kpi-sub">Token Bucket / Sliding</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Circuit Open (503)</span>
+        <span class="kpi-value c-red" id="kpiCircuitBroken">0</span>
+        <span class="kpi-sub" id="kpiUpstreamFailSub">0 upstream 502</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Unauthorized (401)</span>
+        <span class="kpi-value c-purple" id="kpiUnauthorized">0</span>
+        <span class="kpi-sub">HS256 JWT guard</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Latency P50 / P99</span>
+        <span class="kpi-value" id="kpiLatency">0 / 0 ms</span>
+        <span class="kpi-sub" id="kpiP95Sub">P95: 0.00 ms</span>
+      </div>
+    </section>
+
+    <section class="layout-2col">
+      <!-- Left Column: Live Chart + Routes + Event Stream -->
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Live Gateway Throughput (RPS)</h2>
+            <span class="pill" id="uptimePill">uptime 0s</span>
+          </div>
+          <div class="panel-body">
+            <div class="chart-wrap">
+              <canvas id="rpsChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Registered Upstream Services</h2>
+            <div class="row">
+              <span class="pill" id="selectedServicePill">target: auth-service</span>
+              <button class="sm" onclick="refreshRoutes()">Refresh</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="routes-grid" id="routesGrid"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Real-Time SSE Event Stream</h2>
+            <div class="filter-pills" id="eventFilters">
+              <button class="filter-pill active" data-filter="ALL">All</button>
+              <button class="filter-pill" data-filter="CIRCUIT_TRANSITION">Circuit</button>
+              <button class="filter-pill" data-filter="429">429</button>
+              <button class="filter-pill" data-filter="503">503</button>
+              <button class="filter-pill" data-filter="401">401</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="event-feed" id="eventFeed">
+              <div style="color: var(--text-dim); padding: 12px; text-align: center;">
+                Waiting for gateway traffic or virtual-thread bursts…
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Interactive Control Plane Tools -->
+      <div class="stack">
+        <!-- Virtual-Thread Traffic Burst & Single Request -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Traffic Generator &amp; Proxy Playground</h2>
+            <span class="badge badge-algo">Virtual Threads</span>
+          </div>
+          <div class="panel-body stack">
+            <div class="form-grid">
+              <div class="field">
+                <label>Target Service</label>
+                <select id="controlService" onchange="selectService(this.value)"></select>
+              </div>
+              <div class="field">
+                <label>Burst Size (1–200)</label>
+                <input id="burstCount" type="number" min="1" max="200" value="45" />
+              </div>
+              <div class="field">
+                <label>Client ID</label>
+                <input id="clientIdInput" type="text" value="console-client" />
+              </div>
+              <div class="field">
+                <label>Proxy Sub-Path</label>
+                <input id="proxyPathInput" type="text" value="/v1/check" />
+              </div>
+            </div>
+            <div class="row">
+              <button class="primary" id="burstBtn" onclick="fireBurst()">⚡ Fire Virtual-Thread Burst</button>
+              <button onclick="sendSingleProxy(true)">Send 1 Proxy Request</button>
+              <button class="danger sm" onclick="sendSingleProxy(false)">Test Without JWT</button>
+            </div>
+            <div class="output-box" id="trafficOutput">Ready. Select a service and fire a burst or single proxied request.</div>
+          </div>
+        </div>
+
+        <!-- Chaos Fault Injector -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Chaos Fault Injector</h2>
+            <div class="row">
+              <button class="sm success" onclick="applyChaosPreset(0, 12, 6)">Healthy</button>
+              <button class="sm" onclick="applyChaosPreset(45, 80, 40)">Degraded</button>
+              <button class="sm danger" onclick="applyChaosPreset(100, 30, 10)">100% Outage</button>
+            </div>
+          </div>
+          <div class="panel-body stack">
+            <div class="field">
+              <label>Failure Rate <span id="chaosFailVal">0%</span></label>
+              <input id="chaosFail" type="range" min="0" max="100" value="0" oninput="syncChaosLabels()" />
+            </div>
+            <div class="field">
+              <label>Artificial Latency <span id="chaosLatencyVal">12 ms</span></label>
+              <input id="chaosLatency" type="range" min="0" max="1500" step="10" value="12" oninput="syncChaosLabels()" />
+            </div>
+            <div class="field">
+              <label>Latency Jitter <span id="chaosJitterVal">8 ms</span></label>
+              <input id="chaosJitter" type="range" min="0" max="500" step="5" value="8" oninput="syncChaosLabels()" />
+            </div>
+            <div class="row">
+              <button class="primary" onclick="saveChaos()">Apply Chaos Profile</button>
+              <button class="success" onclick="resetSelectedCircuit()">Reset Circuit Breaker</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Policy Tuning -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Live Policy &amp; Circuit Thresholds</h2>
+          </div>
+          <div class="panel-body stack">
+            <div class="form-grid">
+              <div class="field">
+                <label>Rate Limit Algorithm</label>
+                <select id="policyAlgo">
+                  <option value="TOKEN_BUCKET">TOKEN_BUCKET</option>
+                  <option value="SLIDING_WINDOW">SLIDING_WINDOW</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Require HS256 JWT</label>
+                <select id="policyAuth">
+                  <option value="false">Public</option>
+                  <option value="true">JWT Protected</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Requests / Sec</label>
+                <input id="policyRps" type="number" min="1" max="5000" step="1" value="25" />
+              </div>
+              <div class="field">
+                <label>Burst Capacity</label>
+                <input id="policyBurst" type="number" min="1" max="10000" step="1" value="30" />
+              </div>
+              <div class="field">
+                <label>CB Failure Threshold (%)</label>
+                <input id="policyCbThreshold" type="number" min="5" max="100" step="5" value="50" />
+              </div>
+              <div class="field">
+                <label>CB Open Cooldown (ms)</label>
+                <input id="policyCbOpenMs" type="number" min="500" max="120000" step="500" value="12000" />
+              </div>
+            </div>
+            <div class="row">
+              <button class="primary" onclick="savePolicy()">Save Live Policy</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- JWT Token Studio -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2>HS256 JWT Token Studio</h2>
+            <span class="badge badge-auth">HMAC-SHA256</span>
+          </div>
+          <div class="panel-body stack">
+            <div class="form-grid">
+              <div class="field">
+                <label>Subject (sub)</label>
+                <input id="jwtSubject" type="text" value="kivanc-operator" />
+              </div>
+              <div class="field">
+                <label>TTL (seconds)</label>
+                <input id="jwtTtl" type="number" min="30" max="86400" value="3600" />
+              </div>
+            </div>
+            <div class="row">
+              <button class="primary" onclick="mintJwt()">Mint Demo JWT</button>
+              <button class="sm" onclick="copyJwt()">Copy Bearer Token</button>
+              <button class="sm danger" onclick="clearJwt()">Clear</button>
+            </div>
+            <div class="output-box" id="jwtOutput">No active token yet. Click "Mint Demo JWT" to call JWT-protected routes like payments-api.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      routes: [],
+      selectedServiceId: 'auth-service',
+      events: [],
+      eventFilter: 'ALL',
+      activeJwt: '',
+      rpsHistory: new Array(40).fill(0),
+      sse: null
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    async function apiFetch(url, options = {}) {
+      const resp = await fetch(url, {
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options
+      });
+      const text = await resp.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      return { status: resp.status, ok: resp.ok, data, headers: resp.headers };
+    }
+
+    async function loadHealth() {
+      try {
+        const { data } = await apiFetch('/api/health');
+        if (data) {
+          document.getElementById('runtimePill').textContent =
+            `JDK ${data.javaVersion} · ${data.virtualThreadsEnabled ? 'Virtual Threads ON' : 'Platform Threads'}`;
+        }
+      } catch (e) { /* ignore */ }
+    }
+
+    async function refreshRoutes() {
+      const { ok, data } = await apiFetch('/api/routes');
+      if (!ok || !Array.isArray(data)) return;
+      state.routes = data;
+      if (!state.routes.some(r => r.policy.serviceId === state.selectedServiceId) && state.routes.length) {
+        state.selectedServiceId = state.routes[0].policy.serviceId;
+      }
+      renderServiceSelector();
+      renderRoutes();
+      populateSelectedControls();
+    }
+
+    function renderServiceSelector() {
+      const sel = document.getElementById('controlService');
+      sel.innerHTML = state.routes.map(r =>
+        `<option value="${escapeHtml(r.policy.serviceId)}" ${r.policy.serviceId === state.selectedServiceId ? 'selected' : ''}>${escapeHtml(r.policy.serviceId)}</option>`
+      ).join('');
+      document.getElementById('selectedServicePill').textContent = `target: ${state.selectedServiceId}`;
+    }
+
+    function selectService(serviceId) {
+      state.selectedServiceId = serviceId;
+      document.getElementById('controlService').value = serviceId;
+      document.getElementById('selectedServicePill').textContent = `target: ${serviceId}`;
+      renderRoutes();
+      populateSelectedControls();
+    }
+
+    function populateSelectedControls() {
+      const item = state.routes.find(r => r.policy.serviceId === state.selectedServiceId);
+      if (!item) return;
+      document.getElementById('chaosFail').value = item.chaos.failurePercent;
+      document.getElementById('chaosLatency').value = item.chaos.artificialLatencyMs;
+      document.getElementById('chaosJitter').value = item.chaos.jitterMs;
+      syncChaosLabels();
+
+      document.getElementById('policyAlgo').value = item.policy.algorithm;
+      document.getElementById('policyAuth').value = String(item.policy.authRequired);
+      document.getElementById('policyRps').value = item.policy.requestsPerSecond;
+      document.getElementById('policyBurst').value = item.policy.burstCapacity;
+      document.getElementById('policyCbThreshold').value = item.policy.circuitBreaker.failureRateThreshold;
+      document.getElementById('policyCbOpenMs').value = item.policy.circuitBreaker.openDurationMs;
+    }
+
+    function syncChaosLabels() {
+      document.getElementById('chaosFailVal').textContent = `${document.getElementById('chaosFail').value}%`;
+      document.getElementById('chaosLatencyVal').textContent = `${document.getElementById('chaosLatency').value} ms`;
+      document.getElementById('chaosJitterVal').textContent = `${document.getElementById('chaosJitter').value} ms`;
+    }
+
+    function circuitBadgeClass(st) {
+      if (st === 'OPEN') return 'badge-open';
+      if (st === 'HALF_OPEN') return 'badge-half';
+      return 'badge-closed';
+    }
+
+    function renderRoutes() {
+      const grid = document.getElementById('routesGrid');
+      grid.innerHTML = state.routes.map(item => {
+        const p = item.policy;
+        const c = item.circuit;
+        const m = item.metrics;
+        const ch = item.chaos;
+        const selected = p.serviceId === state.selectedServiceId ? 'selected' : '';
+        return `
+          <div class="route-card ${selected}" onclick="selectService('${escapeHtml(p.serviceId)}')">
+            <div class="route-top">
+              <div>
+                <div class="route-name">${escapeHtml(p.displayName)}</div>
+                <div class="route-id">/gateway/${escapeHtml(p.serviceId)} · ${escapeHtml(p.upstreamTarget)}</div>
+              </div>
+              <span class="badge ${circuitBadgeClass(c.state)}">${escapeHtml(c.state)}</span>
+            </div>
+            <div class="route-tags">
+              <span class="badge badge-algo">${escapeHtml(p.algorithm)} ${p.requestsPerSecond} rps / burst ${p.burstCapacity}</span>
+              ${p.authRequired ? '<span class="badge badge-auth">JWT REQUIRED</span>' : ''}
+              ${ch.failurePercent > 0 ? `<span class="badge badge-open">CHAOS ${ch.failurePercent}% FAIL</span>` : ''}
+            </div>
+            <div class="route-stats">
+              <div><span>RPS</span><strong>${m.currentRps.toFixed(1)}</strong></div>
+              <div><span>200 OK</span><strong class="c-green">${m.allowedRequests}</strong></div>
+              <div><span>429 / 503</span><strong class="c-amber">${m.rateLimitedRequests} / ${m.circuitBrokenRequests}</strong></div>
+              <div><span>Fail Rate</span><strong class="${c.failureRate >= p.circuitBreaker.failureRateThreshold ? 'c-red' : ''}">${c.failureRate.toFixed(1)}%</strong></div>
+            </div>
+            <div class="route-actions" onclick="event.stopPropagation()">
+              <button class="sm primary" onclick="quickBurst('${escapeHtml(p.serviceId)}')">⚡ Burst 35</button>
+              <button class="sm" onclick="quickChaos('${escapeHtml(p.serviceId)}', 100)">Inject Outage</button>
+              ${c.state !== 'CLOSED' ? `<button class="sm success" onclick="resetCircuit('${escapeHtml(p.serviceId)}')">Reset CB</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function applyMetricsSnapshot(metrics, circuits) {
+      if (!metrics) return;
+      document.getElementById('kpiRps').textContent = Number(metrics.totalRps || 0).toFixed(1);
+      document.getElementById('kpiAllowed').textContent = metrics.allowedRequests ?? 0;
+      document.getElementById('kpiTotalSub').textContent = `${metrics.totalRequests ?? 0} total requests`;
+      document.getElementById('kpiRateLimited').textContent = metrics.rateLimitedRequests ?? 0;
+      document.getElementById('kpiCircuitBroken').textContent = metrics.circuitBrokenRequests ?? 0;
+      document.getElementById('kpiUpstreamFailSub').textContent = `${metrics.upstreamFailures ?? 0} upstream 502`;
+      document.getElementById('kpiUnauthorized').textContent = metrics.unauthorizedRequests ?? 0;
+      document.getElementById('kpiLatency').textContent = `${Number(metrics.p50LatencyMs || 0).toFixed(1)} / ${Number(metrics.p99LatencyMs || 0).toFixed(1)} ms`;
+      document.getElementById('kpiP95Sub').textContent = `P95: ${Number(metrics.p95LatencyMs || 0).toFixed(2)} ms`;
+      document.getElementById('uptimePill').textContent = `uptime ${metrics.uptimeSeconds ?? 0}s`;
+
+      state.rpsHistory.push(Number(metrics.totalRps || 0));
+      if (state.rpsHistory.length > 40) state.rpsHistory.shift();
+      drawRpsChart();
+
+      if (state.routes.length && metrics.services) {
+        let changed = false;
+        state.routes.forEach(r => {
+          const sid = r.policy.serviceId;
+          if (metrics.services[sid]) { r.metrics = metrics.services[sid]; changed = true; }
+          if (circuits && circuits[sid]) { r.circuit = circuits[sid]; changed = true; }
+        });
+        if (changed) renderRoutes();
+      }
+    }
+
+    function drawRpsChart() {
+      const canvas = document.getElementById('rpsChart');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const w = rect.width;
+      const h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const maxVal = Math.max(10, ...state.rpsHistory) * 1.15;
+      const padL = 36, padR = 10, padT = 12, padB = 20;
+      const cw = w - padL - padR;
+      const ch = h - padT - padB;
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(142, 161, 194, 0.14)';
+      ctx.fillStyle = '#607396';
+      ctx.font = '10px ui-monospace, monospace';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 3; i++) {
+        const y = padT + (ch * i) / 3;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        const label = ((maxVal * (3 - i)) / 3).toFixed(0);
+        ctx.fillText(label, 4, y + 3);
+      }
+
+      const pts = state.rpsHistory.map((v, i) => ({
+        x: padL + (cw * i) / (state.rpsHistory.length - 1),
+        y: padT + ch - (v / maxVal) * ch
+      }));
+
+      // Area fill
+      const grad = ctx.createLinearGradient(0, padT, 0, padT + ch);
+      grad.addColorStop(0, 'rgba(56, 189, 248, 0.32)');
+      grad.addColorStop(1, 'rgba(56, 189, 248, 0.01)');
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, padT + ch);
+      pts.forEach(p => ctx.lineTo(p.x, p.y));
+      ctx.lineTo(pts[pts.length - 1].x, padT + ch);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Stroke line
+      ctx.beginPath();
+      pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    function pushEvents(list) {
+      if (!Array.isArray(list)) return;
+      state.events = [...list, ...state.events].slice(0, 120);
+      renderEvents();
+    }
+
+    function renderEvents() {
+      const feed = document.getElementById('eventFeed');
+      const filtered = state.events.filter(ev => {
+        if (state.eventFilter === 'ALL') return true;
+        if (state.eventFilter === 'CIRCUIT_TRANSITION') return ev.type === 'CIRCUIT_TRANSITION';
+        return String(ev.statusCode) === state.eventFilter;
+      });
+      if (!filtered.length) {
+        feed.innerHTML = `<div style="color: var(--text-dim); padding: 14px; text-align: center;">No events matching filter "${escapeHtml(state.eventFilter)}".</div>`;
+        return;
+      }
+      feed.innerHTML = filtered.slice(0, 60).map(ev => {
+        const t = ev.timestamp ? new Date(ev.timestamp).toLocaleTimeString([], { hour12: false }) : '--:--:--';
+        const codeClass = `ev-${ev.statusCode}`;
+        return `
+          <div class="event-row">
+            <span class="ev-time">${escapeHtml(t)}</span>
+            <span class="ev-code ${codeClass}">${escapeHtml(ev.statusCode)}</span>
+            <span class="ev-svc" title="${escapeHtml(ev.serviceId)}">${escapeHtml(ev.serviceId)}</span>
+            <span class="ev-msg" title="${escapeHtml(ev.message)}">${escapeHtml(ev.message)}</span>
+            <span class="ev-lat">${Number(ev.latencyMs || 0).toFixed(1)}ms</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('eventFilters').addEventListener('click', (e) => {
+      const btn = e.target.closest('.filter-pill');
+      if (!btn) return;
+      document.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.eventFilter = btn.dataset.filter;
+      renderEvents();
+    });
+
+    function connectSse() {
+      if (state.sse) state.sse.close();
+      const dot = document.getElementById('sseDot');
+      const label = document.getElementById('sseLabel');
+      const sse = new EventSource('/api/events/stream');
+      state.sse = sse;
+
+      sse.addEventListener('connected', (e) => {
+        dot.className = 'dot live';
+        label.textContent = 'SSE Live';
+        const payload = JSON.parse(e.data);
+        applyMetricsSnapshot(payload.metrics, payload.circuits);
+        if (Array.isArray(payload.recentEvents)) {
+          state.events = payload.recentEvents.slice(0, 120);
+          renderEvents();
+        }
+      });
+
+      sse.addEventListener('metrics', (e) => {
+        const payload = JSON.parse(e.data);
+        applyMetricsSnapshot(payload.metrics, payload.circuits);
+      });
+
+      sse.addEventListener('gateway-event', (e) => {
+        const ev = JSON.parse(e.data);
+        pushEvents([ev]);
+      });
+
+      sse.addEventListener('circuit-transition', () => {
+        refreshRoutes();
+      });
+
+      sse.onerror = () => {
+        dot.className = 'dot offline';
+        label.textContent = 'SSE Reconnecting…';
+      };
+    }
+
+    async function fireBurst(serviceOverride, countOverride) {
+      const sid = serviceOverride || state.selectedServiceId;
+      const count = countOverride || Number(document.getElementById('burstCount').value || 40);
+      const clientId = document.getElementById('clientIdInput').value || 'dashboard-burst';
+      const btn = document.getElementById('burstBtn');
+      btn.disabled = true;
+      try {
+        const headers = {};
+        if (state.activeJwt) headers['Authorization'] = `Bearer ${state.activeJwt}`;
+        const { status, data } = await apiFetch(`/api/traffic/burst/${encodeURIComponent(sid)}`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ count, clientId, autoMintDemoAuth: true })
+        });
+        document.getElementById('trafficOutput').textContent = JSON.stringify({ httpStatus: status, ...data }, null, 2);
+        showToast(`Burst (${count} virtual threads) finished on ${sid}`);
+        await refreshRoutes();
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function quickBurst(sid) {
+      selectService(sid);
+      await fireBurst(sid, 35);
+    }
+
+    async function sendSingleProxy(useJwt) {
+      const sid = state.selectedServiceId;
+      const subPath = document.getElementById('proxyPathInput').value || '/v1/check';
+      const clientId = document.getElementById('clientIdInput').value || 'console-client';
+      const headers = { 'X-Client-Id': clientId };
+      if (useJwt && state.activeJwt) {
+        headers['Authorization'] = `Bearer ${state.activeJwt}`;
+      }
+      const cleanPath = subPath.startsWith('/') ? subPath : '/' + subPath;
+      const { status, data, headers: respHeaders } = await apiFetch(`/gateway/${encodeURIComponent(sid)}${cleanPath}`, {
+        method: 'GET',
+        headers
+      });
+      const summary = {
+        httpStatus: status,
+        rateLimitRemaining: respHeaders.get('X-RateLimit-Remaining'),
+        retryAfter: respHeaders.get('Retry-After'),
+        circuitState: respHeaders.get('X-Circuit-State'),
+        latencyMs: respHeaders.get('X-Gateway-Latency-Ms'),
+        body: data
+      };
+      document.getElementById('trafficOutput').textContent = JSON.stringify(summary, null, 2);
+      showToast(`GET /gateway/${sid}${cleanPath} -> ${status}`);
+      await refreshRoutes();
+    }
+
+    async function applyChaosPreset(fail, latency, jitter) {
+      document.getElementById('chaosFail').value = fail;
+      document.getElementById('chaosLatency').value = latency;
+      document.getElementById('chaosJitter').value = jitter;
+      syncChaosLabels();
+      await saveChaos();
+    }
+
+    async function quickChaos(sid, failPct) {
+      selectService(sid);
+      await apiFetch(`/api/chaos/${encodeURIComponent(sid)}`, {
+        method: 'POST',
+        body: JSON.stringify({ failurePercent: failPct, artificialLatencyMs: 25, jitterMs: 10 })
+      });
+      showToast(`Chaos set to ${failPct}% failures on ${sid}`);
+      await refreshRoutes();
+    }
+
+    async function saveChaos() {
+      const sid = state.selectedServiceId;
+      const payload = {
+        failurePercent: Number(document.getElementById('chaosFail').value),
+        artificialLatencyMs: Number(document.getElementById('chaosLatency').value),
+        jitterMs: Number(document.getElementById('chaosJitter').value)
+      };
+      const { ok } = await apiFetch(`/api/chaos/${encodeURIComponent(sid)}`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      if (ok) {
+        showToast(`Chaos updated for ${sid} (${payload.failurePercent}% fail)`);
+        await refreshRoutes();
+      }
+    }
+
+    async function resetSelectedCircuit() {
+      await resetCircuit(state.selectedServiceId);
+    }
+
+    async function resetCircuit(sid) {
+      const { ok } = await apiFetch(`/api/routes/${encodeURIComponent(sid)}/reset-circuit`, { method: 'POST' });
+      if (ok) {
+        showToast(`Circuit breaker reset to CLOSED for ${sid}`);
+        await refreshRoutes();
+      }
+    }
+
+    async function savePolicy() {
+      const sid = state.selectedServiceId;
+      const payload = {
+        algorithm: document.getElementById('policyAlgo').value,
+        authRequired: document.getElementById('policyAuth').value === 'true',
+        requestsPerSecond: Number(document.getElementById('policyRps').value),
+        burstCapacity: Number(document.getElementById('policyBurst').value),
+        failureRateThreshold: Number(document.getElementById('policyCbThreshold').value),
+        openDurationMs: Number(document.getElementById('policyCbOpenMs').value)
+      };
+      const { ok, data } = await apiFetch(`/api/routes/${encodeURIComponent(sid)}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+      if (ok) {
+        showToast(`Live policy saved for ${sid}`);
+        await refreshRoutes();
+      } else {
+        showToast(`Policy error: ${data?.message || 'validation failed'}`);
+      }
+    }
+
+    async function mintJwt() {
+      const subject = document.getElementById('jwtSubject').value || 'demo-operator';
+      const ttlSeconds = Number(document.getElementById('jwtTtl').value || 3600);
+      const { ok, data } = await apiFetch('/api/auth/token', {
+        method: 'POST',
+        body: JSON.stringify({ subject, roles: ['ADMIN', 'PAYMENTS_CLIENT'], ttlSeconds })
+      });
+      if (ok && data?.token) {
+        state.activeJwt = data.token;
+        document.getElementById('jwtOutput').textContent = JSON.stringify(data, null, 2);
+        showToast(`Minted HS256 JWT for ${data.subject}`);
+      }
+    }
+
+    async function copyJwt() {
+      if (!state.activeJwt) { showToast('Mint a JWT first'); return; }
+      await navigator.clipboard.writeText(`Bearer ${state.activeJwt}`);
+      showToast('Copied Bearer token to clipboard');
+    }
+
+    function clearJwt() {
+      state.activeJwt = '';
+      document.getElementById('jwtOutput').textContent = 'Token cleared. Requests to payments-api will now return 401 Unauthorized.';
+      showToast('Cleared active JWT');
+    }
+
+    window.addEventListener('resize', drawRpsChart);
+
+    (async function init() {
+      await loadHealth();
+      await refreshRoutes();
+      const { ok, data } = await apiFetch('/api/metrics');
+      if (ok) applyMetricsSnapshot(data);
+      connectSse();
+    })();
+  </script>
+</body>
+</html>
